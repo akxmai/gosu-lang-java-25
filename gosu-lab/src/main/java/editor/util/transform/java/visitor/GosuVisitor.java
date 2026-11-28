@@ -2208,6 +2208,54 @@ public class GosuVisitor implements TreeVisitor<String, Object>
     return out.toString();
   }
 
+  @Override
+  public String visitYield( YieldTree node, Object v )
+  {
+    return node.getValue().accept( this, v );
+  }
+
+  @Override
+  public String visitSwitchExpression( SwitchExpressionTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitDeconstructionPattern( DeconstructionPatternTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitPatternCaseLabel( PatternCaseLabelTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitConstantCaseLabel( ConstantCaseLabelTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitDefaultCaseLabel( DefaultCaseLabelTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitBindingPattern( BindingPatternTree node, Object v )
+  {
+    return node.toString();
+  }
+
+  @Override
+  public String visitAnyPattern( AnyPatternTree node, Object v )
+  {
+    return node.toString();
+  }
+
   // Overrides for visitors new in Java 17...
 
 //  public String visitBindingPattern( BindingPatternTree node, Object o )

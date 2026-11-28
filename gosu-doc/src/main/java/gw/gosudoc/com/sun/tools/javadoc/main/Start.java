@@ -9,6 +9,8 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import javax.tools.JavaFileManager;
@@ -17,7 +19,6 @@ import javax.tools.StandardJavaFileManager;
 import javax.tools.StandardLocation;
 
 import com.sun.tools.javac.file.JavacFileManager;
-import com.sun.tools.javac.main.CommandLine;
 import com.sun.tools.javac.main.Option;
 import com.sun.tools.javac.file.BaseFileManager;
 import com.sun.tools.javac.main.Arguments;
@@ -32,8 +33,6 @@ import com.sun.tools.javac.util.ListBuffer;
 import com.sun.tools.javac.util.Log;
 import com.sun.tools.javac.util.Options;
 import gw.gosudoc.com.sun.javadoc.LanguageVersion;
-import manifold.util.JreUtil;
-import manifold.util.ReflectUtil;
 
 import static com.sun.tools.javac.code.Flags.*;
 
@@ -251,6 +250,50 @@ public class Start extends gw.gosudoc.com.sun.tools.javadoc.main.ToolOption.Help
     /**
      * Main program - internal
      */
+    private String[] expandAtFiles(String[] arguments) throws IOException {
+        java.util.List<String> expanded = new ArrayList<>();
+        for (String argument : arguments) {
+            if (argument.startsWith("@") && argument.length() > 1) {
+                String content = new String(Files.readAllBytes(Path.of(argument.substring(1))), StandardCharsets.UTF_8);
+                expanded.addAll(tokenizeArgumentFile(content));
+            } else {
+                expanded.add(argument);
+            }
+        }
+        return expanded.toArray(new String[0]);
+    }
+
+    private java.util.List<String> tokenizeArgumentFile(String content) {
+        java.util.List<String> arguments = new ArrayList<>();
+        StringBuilder token = new StringBuilder();
+        char quote = 0;
+        boolean escaped = false;
+        for (int i = 0; i < content.length(); i++) {
+            char c = content.charAt(i);
+            if (escaped) {
+                token.append(c);
+                escaped = false;
+            } else if (c == '\\' && quote != '\'') {
+                escaped = true;
+            } else if (quote != 0) {
+                if (c == quote) quote = 0;
+                else token.append(c);
+            } else if (c == '\'' || c == '"') {
+                quote = c;
+            } else if (c == '#') {
+                while (i < content.length() && content.charAt(i) != '\n') i++;
+                if (token.length() > 0) { arguments.add(token.toString()); token.setLength(0); }
+            } else if (Character.isWhitespace(c)) {
+                if (token.length() > 0) { arguments.add(token.toString()); token.setLength(0); }
+            } else {
+                token.append(c);
+            }
+        }
+        if (escaped) token.append('\\');
+        if (token.length() > 0) arguments.add(token.toString());
+        return arguments;
+    }
+
     private boolean parseAndExecute(
             Class<?> docletClass,
             String[] argv,
@@ -259,16 +302,10 @@ public class Start extends gw.gosudoc.com.sun.tools.javadoc.main.ToolOption.Help
 
         ListBuffer<String> javaNames = new ListBuffer<>();
 
-        // Preprocess @file arguments
+        // Preprocess @file arguments. javac's CommandLine helper is an internal
+        // API and is absent on newer JDKs, so keep this small parser local.
         try {
-            if( JreUtil.isJava17orLater() ) {
-                List<String> args = (List<String>)ReflectUtil.method( CommandLine.class, "parse", List.class )
-                  .invokeStatic( Arrays.asList(argv) );
-                argv = args.toArray(new String[0]);
-            }
-            else { // Java 11
-                argv = CommandLine.parse(argv);
-            }
+            argv = expandAtFiles(argv);
         } catch (FileNotFoundException e) {
             messager.error( Messager.NOPOS, "main.cant.read", e.getMessage());
             exit();

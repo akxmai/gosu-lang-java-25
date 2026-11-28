@@ -5,6 +5,7 @@
 package gw.internal.gosu.ir.compiler.bytecode;
 
 import gw.internal.ext.org.objectweb.asm.Attribute;
+import gw.internal.ext.org.objectweb.asm.ByteVector;
 import gw.internal.ext.org.objectweb.asm.ClassReader;
 import gw.internal.ext.org.objectweb.asm.ClassVisitor;
 import gw.internal.ext.org.objectweb.asm.Opcodes;
@@ -39,10 +40,7 @@ import java.io.StringWriter;
 import java.io.PrintWriter;
 import java.lang.annotation.Annotation;
 import gw.util.Array;
-import manifold.util.ReflectUtil;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.nio.charset.Charset;
 import java.util.List;
 
@@ -122,21 +120,15 @@ public class IRClassCompiler extends AbstractBytecodeCompiler
 
   private void addGosuVersion()
   {
-    try
+    _cv.visitAttribute( new Attribute( "GosuVersion" )
     {
-      Class<Attribute> aClass = Attribute.class;
-      Constructor[] constr = aClass.getDeclaredConstructors();
-      ReflectUtil.setAccessible( constr[0] );
-      Object instance = constr[0].newInstance( "GosuVersion" );
-      Field[] fields = aClass.getDeclaredFields();
-      ReflectUtil.setAccessible( fields[1] );
-      fields[1].set( instance, _gosuVersion );
-      _cv.visitAttribute( (Attribute) instance );
-    }
-    catch( Exception e )
-    {
-      throw new RuntimeException( e );
-    }
+      @Override
+      protected ByteVector write( gw.internal.ext.org.objectweb.asm.ClassWriter classWriter, byte[] code,
+                                  int codeLength, int maxStack, int maxLocals )
+      {
+        return new ByteVector( _gosuVersion.length ).putByteArray( _gosuVersion, 0, _gosuVersion.length );
+      }
+    } );
   }
 
   public void addAnnotations() {
